@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BTC Pocket</title>
+<style>
+:root{--bg:#0d1117;--fg:#e6edf3;--mut:#8b949e;--card:#161b22;--bd:#30363d;--pri:#238636;--sec:#21262d;--in:#0d1117;--ok:#3fb950;--bad:#f85149}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px 14px calc(24px + env(safe-area-inset-bottom));max-width:460px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+h1{font-size:15px;font-weight:500;margin:0}
+.net{display:flex;border:1px solid var(--bd);border-radius:7px;overflow:hidden}
+.net button{font:inherit;font-size:10.5px;padding:5px 9px;border:0;background:transparent;color:var(--mut);font-weight:500}
+.net button.on{background:var(--pri);color:#fff}
+nav{display:flex;gap:6px;margin-bottom:14px}
+nav button{flex:1;font:inherit;font-size:12.5px;font-weight:500;padding:9px;border-radius:8px;border:1px solid var(--bd);background:var(--sec);color:var(--mut)}
+nav button.on{background:var(--card);color:var(--fg);border-color:var(--pri)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:13px;margin-bottom:12px}
+.lbl{font-size:10.5px;color:var(--mut);margin-bottom:6px}
+.lbl.mt{margin-top:14px}
+input{width:100%;font:inherit;font-size:12px;padding:10px;border-radius:8px;border:1px solid var(--bd);background:var(--in);color:var(--fg)}
+input:focus{outline:0;border-color:var(--pri)}
+.mono{font-family:ui-monospace,Menlo,monospace}
+.amt{font-size:17px;padding:12px}
+.row{display:flex;gap:7px}
+.row input{flex:1;min-width:0}
+button{font:inherit;font-size:12px;font-weight:500;padding:9px 14px;border-radius:8px;border:1px solid transparent;cursor:pointer}
+button:active{opacity:.75}
+button:disabled{opacity:.4}
+.pri{background:var(--pri);color:#fff}
+.sec{background:var(--sec);color:var(--fg);border-color:var(--bd)}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.pre{font-size:11px;padding:5px 10px;border-radius:7px;background:var(--sec);color:var(--fg);border:1px solid var(--bd)}
+.calc{font-size:11.5px;color:var(--mut);margin:14px 0 10px;line-height:1.6;word-break:break-all}
+.calc b{color:var(--fg);font-weight:500}
+.send{width:100%;padding:13px;font-size:14px;background:var(--pri);color:#fff}
+.bal{font-size:11.5px;color:var(--mut);margin-top:8px;word-break:break-all}
+.bal b{color:var(--fg);font-weight:500}
+.log{font-size:11.5px;line-height:1.65;margin-top:12px;word-break:break-all}
+.log .ok{color:var(--ok)}.log .bad{color:var(--bad)}
+.log a{color:#58a6ff}
+.list{border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+.it{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--bd)}
+.it:last-child{border-bottom:0}
+.nm{flex:1;min-width:0}
+.nm .t{font-size:12.5px;font-weight:500}
+.nm .m{font-size:10.5px;color:var(--mut);margin-top:2px}
+.go{background:var(--sec);color:var(--fg);border-color:var(--bd);white-space:nowrap;font-size:11.5px;padding:6px 11px}
+.step{font-size:11px;color:var(--mut);margin-bottom:4px}
+.foot{font-size:11px;color:var(--mut);text-align:center;margin-top:14px}
+.fee{width:46px;font-size:11px;padding:3px;text-align:center}
+.hide{display:none!important}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:9}
+.sheet .box{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:18px;max-width:340px;width:100%}
+.sheet .box p{font-size:12.5px;color:var(--mut);line-height:1.6;margin:0 0 14px;word-break:break-all}
+</style>
+</head>
+<body>
+<header>
+  <h1>BTC Pocket</h1>
+  <div class="net"><button id="netM" class="on">mainnet</button><button id="netT">testnet</button></div>
+</header>
+<nav><button id="tabS" class="on">পাঠান</button><button id="tabF">ফ্রি BTC</button></nav>
+
+<section id="secS">
+  <div class="card" id="setup">
+    <div class="lbl">ওয়ালেট — WIF প্রাইভেট কী</div>
+    <input id="wif" class="mono" placeholder="cXXXX… / LXXXX…" autocomplete="off" spellcheck="false">
+    <div class="row" style="margin-top:8px"><button id="load" class="pri" style="flex:1">সেভ</button><button id="newW" class="sec" style="flex:1">নতুন ওয়ালেট</button></div>
+    <div class="bal" id="newInfo"></div>
+  </div>
+  <div id="main" class="hide">
+    <div class="card">
+      <div class="lbl">গন্তব্য ঠিকানা</div>
+      <input id="dest" class="mono" placeholder="bc1… / 1… / 3…" spellcheck="false" autocomplete="off">
+      <div class="lbl mt">পরিমাণ</div>
+      <div class="row"><input id="amt" class="mono amt" placeholder="0.00000000" inputmode="decimal"><span style="align-self:center;color:var(--mut);font-size:12px">BTC</span></div>
+      <div class="presets">
+        <button class="pre" data-v="0.0001">0.0001</button>
+        <button class="pre" data-v="0.001">0.001</button>
+        <button class="pre" data-v="0.01">0.01</button>
+        <button class="pre" data-v="1">1 BTC</button>
+        <button class="pre" id="max">সর্বোচ্চ</button>
+      </div>
+      <div class="calc" id="calc">—</div>
+      <button class="send" id="send">পাঠান</button>
+      <div class="bal" id="bal">—</div>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+</section>
+
+<section id="secF" class="hide">
+  <div class="card">
+    <div class="lbl">আপনার রিসিভ ঠিকানা</div>
+    <div class="row"><input id="recv" class="mono" placeholder="bc1…" spellcheck="false"><button id="saveRecv" class="pri">সেভ</button></div>
+    <div class="bal" id="recvBal">ঠিকানা সেভ করুন।</div>
+  </div>
+  <div class="step">১ · faucet-এ ঠিকানা পেস্ট করুন (অটো কপি হয়)</div>
+  <div class="step">২ · ক্লেইম করুন — কয়েন FaucetPay-এ জমা হবে</div>
+  <div class="step">৩ · FaucetPay-এ ০.০০০৩ BTC হলে এই ঠিকানায় উইথড্র করুন</div>
+  <div style="height:10px"></div>
+  <div class="list" id="list"></div>
+</section>
+
+<div class="foot">ফি রেট <input id="fee" class="mono fee" value="4"> sat/vB</div>
+
+<script type="module">
+const $=id=>document.getElementById(id);
+let btc,secp,testnet=false,wallet=null,utxos=[],busy=false,base='',lastRecv=null;
+const bases=()=>testnet?['https://blockstream.info/testnet/api','https://mempool.space/testnet/api']:['https://blockstream.info/api','https://mempool.space/api'];
+const net=()=>testnet?btc.TEST_NETWORK:btc.NETWORK;
+const fmt=s=>(Number(s)/1e8).toFixed(8);
+const wkey=()=>'wif_'+(testnet?'t':'m');
+
+async function api(p,o){
+  let e;
+  for(const b of [base,...bases()].filter((v,i,a)=>v&&a.indexOf(v)===i)){
+    try{const r=await fetch(b+p,o);if(!r.ok)throw new Error((await r.text()).slice(0,140)||('HTTP '+r.status));base=b;return r;}
+    catch(x){e=x;}
+  }
+  throw new Error('নেটওয়ার্ক: '+e.message);
+}
+
+try{
+  const [t,c]=await Promise.all([import('https://esm.sh/@scure/btc-signer@1.4.0'),import('https://esm.sh/@noble/curves@1.4.0/secp256k1')]);
+  btc=t;secp=c.secp256k1;
+}catch(e){$('log').innerHTML='<div class="bad">লোড ব্যর্থ: '+e.message+'</div>';}
+
+function derive(wif){
+  const priv=btc.WIF(net()).decode(wif.trim()),pub=secp.getPublicKey(priv,true),n=net();
+  return{priv,a:{p2wpkh:btc.p2wpkh(pub,n),p2tr:btc.p2tr(pub.slice(1),undefined,n),p2pkh:btc.p2pkh(pub,n)}};
+}
+
+async function setWallet(wif,save){
+  try{wallet=derive(wif);}catch{$('newInfo').innerHTML='<span style="color:var(--bad)">WIF ভুল বা অন্য নেটওয়ার্ক।</span>';wallet=null;return;}
+  if(save)localStorage.setItem(wkey(),wif);
+  $('setup').classList.add('hide');$('main').classList.remove('hide');
+  localStorage.setItem('recv',wallet.a.p2wpkh.address);$('recv').value=wallet.a.p2wpkh.address;
+  await refresh();
+}
+
+async function refresh(){
+  if(!wallet)return;
+  $('bal').textContent='চেক হচ্ছে…';
+  let tot=0;utxos=[];
+  try{
+    for(const k of['p2wpkh','p2tr','p2pkh']){
+      const l=await(await api('/address/'+wallet.a[k].address+'/utxo')).json();
+      for(const u of l)utxos.push({...u,script:wallet.a[k].script,tap:k==='p2tr'?wallet.a[k].tapInternalKey:null});
+      tot+=l.reduce((s,u)=>s+u.value,0);
+    }
+    $('bal').innerHTML='ব্যালেন্স <b>'+fmt(tot)+' BTC</b>';
+  }catch{$('bal').textContent='ব্যালেন্স পাওয়া যায়নি';}
+  calc();
+}
+
+const est=(i,o)=>Math.ceil(11+i*68+o*31);
+const sats=()=>{const v=parseFloat($('amt').value);return isFinite(v)&&v>0?Math.round(v*1e8):0;};
+
+function plan(){
+  if(!wallet)return null;
+  const rate=Math.max(1,parseFloat($('fee').value)||4),avail=utxos.reduce((s,u)=>s+u.value,0),amount=sats(),dest=$('dest').value.trim();
+  if(!dest)return{error:'ঠিকানা দিন'};
+  try{btc.Address(net()).decode(dest);}catch{return{error:'ঠিকানা বৈধ নয়'};}
+  if(!amount)return{error:'পরিমাণ দিন'};
+  if(amount>avail)return{error:'ব্যালেন্স যথেষ্ট নয়'};
+  const picked=[];let sum=0;
+  for(const u of utxos){sum+=u.value;picked.push(u);if(sum>=amount+est(picked.length,2)*rate)break;}
+  let fee=est(picked.length,2)*rate,change=sum-amount-fee;
+  if(change<546){fee=est(picked.length,1)*rate;change=sum-amount-fee;}
+  if(change<0)return{error:'ফি সহ ব্যালেন্স কম'};
+  return{dest,amount,picked,fee,change};
+}
+
+function calc(){
+  const p=plan();
+  if(!p){$('calc').textContent='—';return;}
+  if(p.error){$('calc').innerHTML='<span style="color:var(--bad)">'+p.error+'</span>';return;}
+  $('calc').innerHTML='ফি <b>'+fmt(p.fee)+' BTC</b> · মোট <b>'+fmt(p.amount+p.fee)+' BTC</b>';
+}
+['dest','amt','fee'].forEach(i=>$(i).addEventListener('input',calc));
+document.querySelectorAll('.pre[data-v]').forEach(b=>b.onclick=()=>{$('amt').value=b.dataset.v;calc();});
+$('max').onclick=()=>{const a=utxos.reduce((s,u)=>s+u.value,0);if(!a)return;const f=est(Math.max(1,utxos.length),1)*Math.max(1,parseFloat($('fee').value)||4);$('amt').value=Math.max(0,(a-f)/1e8).toFixed(8);calc();};
+
+function ask(text){
+  return new Promise(res=>{
+    const s=document.createElement('div');s.className='sheet';
+    s.innerHTML='<div class="box"><p>'+text+'</p><div class="row"><button class="sec" style="flex:1">বাতিল</button><button class="pri" style="flex:1">নিশ্চিত</button></div></div>';
+    const[b1,b2]=s.querySelectorAll('button');
+    b1.onclick=()=>{s.remove();res(false);};b2.onclick=()=>{s.remove();res(true);};
+    document.body.appendChild(s);
+  });
+}
+
+$('send').onclick=async()=>{
+  if(busy)return;
+  const p=plan();
+  if(!p||p.error){$('log').innerHTML='<div class="bad">'+(p?.error||'—')+'</div>';return;}
+  if(!await ask(fmt(p.amount)+' BTC পাঠাবেন?<br><br>→ '+p.dest+'<br>ফি: '+fmt(p.fee)+' BTC'))return;
+  busy=true;$('send').disabled=true;$('log').textContent='সাইন হচ্ছে…';
+  try{
+    const tx=new btc.Transaction();
+    for(const u of p.picked)tx.addInput({txid:u.txid,index:u.vout,witnessUtxo:{script:u.script,amount:BigInt(u.value)},...(u.tap?{tapInternalKey:u.tap}:{})});
+    tx.addOutputAddress(p.dest,BigInt(p.amount),net());
+    if(p.change>0)tx.addOutputAddress(wallet.a.p2wpkh.address,BigInt(p.change),net());
+    tx.sign(wallet.priv);tx.finalize();
+    const r=await api('/tx',{method:'POST',body:tx.hex});
+    const id=(await r.text()).trim();
+    $('log').innerHTML='<div class="ok">পাঠানো হয়েছে ✓<br><a href="https://'+(testnet?'mempool.space/testnet':'mempool.space')+'/tx/'+id+'" target="_blank">'+id+'</a></div>';
+    $('amt').value='';$('dest').value='';await refresh();
+  }catch(e){$('log').innerHTML='<div class="bad">ব্যর্থ: '+e.message+'</div>';}
+  finally{busy=false;$('send').disabled=false;}
+};
+
+/* ---- ফ্রি ট্যাব ---- */
+const FAUCETS=[
+ {id:'bitcoinker',n:'Bitcoinker',u:'https://bitcoinker.com',m:5,p:'FaucetPay · ৫ মিনিট'},
+ {id:'wave',n:'Faucet Wave',u:'https://faucet-wave.online/bitcoin-faucet/',m:10,p:'FaucetPay · ১০ মিনিট'},
+ {id:'coinspaid',n:'Coinspaid',u:'https://coinspaid.top/',m:15,p:'FaucetPay'},
+ {id:'revadoo',n:'Revadoo',u:'https://btc.revadoo.com/',m:1440,p:'FaucetPay · দৈনিক'},
+ {id:'freebtc',n:'FreeBitco.in',u:'https://freebitco.in',m:60,p:'নিজের ব্যালেন্স · on-chain'},
+ {id:'fp',n:'FaucetPay (ওয়ালেট)',u:'https://faucetpay.io',m:0,p:'এখান থেকেই উইথড্র'}
+];
+const valid=a=>/^(bc1[a-z0-9]{25,62}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/.test(a);
+$('recv').value=localStorage.getItem('recv')||'';
+$('saveRecv').onclick=()=>{const a=$('recv').value.trim();if(!valid(a)){$('recvBal').innerHTML='<span style="color:var(--bad)">ঠিকানা বৈধ নয়</span>';return;}localStorage.setItem('recv',a);watch();};
+async function watch(){
+  const a=(localStorage.getItem('recv')||'').trim();if(!a)return;
+  $('recvBal').textContent='চেক হচ্ছে…';
+  try{
+    const j=await(await fetch('https://blockstream.info/api/address/'+a)).json();
+    const got=j.chain_stats.funded_txo_sum+j.mempool_stats.funded_txo_sum;
+    const bal=got-(j.chain_stats.spent_txo_sum+j.mempool_stats.spent_txo_sum);
+    $('recvBal').innerHTML='মোট জমা <b>'+fmt(got)+' BTC</b> · আছে <b>'+fmt(bal)+' BTC</b>'+(lastRecv!==null&&got>lastRecv?' <span style="color:var(--ok)">· নতুন!</span>':'');
+    lastRecv=got;
+  }catch{$('recvBal').textContent='ব্যালেন্স দেখা যাচ্ছে না';}
+}
+setInterval(()=>{if(!$('secF').classList.contains('hide'))watch();},60000);
+
+function openExt(url){
+  const b=window.Capacitor?.Plugins?.Browser;
+  if(b)b.open({url});else window.open(url,'_blank');
+}
+
+function renderList(){
+  const L=$('list');L.innerHTML='';
+  for(const f of FAUCETS){
+    const cd=+(localStorage.getItem('cd_'+f.id)||0);
+    const left=cd?Math.max(0,cd+f.m*60000-Date.now()):0;
+    const d=document.createElement('div');d.className='it';
+    d.innerHTML='<div class="nm"><div class="t">'+f.n+'</div><div class="m">'+f.p+'</div></div>';
+    const b=document.createElement('button');b.className='go';
+    if(left>0){b.disabled=true;b.textContent=Math.ceil(left/60000)+'মি';}
+    else{
+      b.textContent='খুলুন';
+      b.onclick=()=>{
+        const a=(localStorage.getItem('recv')||'').trim();
+        if(a)navigator.clipboard?.writeText(a).catch(()=>{});
+        if(f.m)localStorage.setItem('cd_'+f.id,Date.now());
+        openExt(f.u);renderList();
+      };
+    }
+    d.appendChild(b);L.appendChild(d);
+  }
+}
+setInterval(renderList,1000);
+
+/* ---- ট্যাব ---- */
+$('tabS').onclick=()=>{$('secS').classList.remove('hide');$('secF').classList.add('hide');$('tabS').classList.add('on');$('tabF').classList.remove('on');};
+$('tabF').onclick=()=>{$('secF').classList.remove('hide');$('secS').classList.add('hide');$('tabF').classList.add('on');$('tabS').classList.remove('on');watch();};
+
+function setNet(t){
+  testnet=t;$('netM').classList.toggle('on',!t);$('netT').classList.toggle('on',t);
+  wallet=null;utxos=[];base='';$('bal').textContent='—';$('log').innerHTML='';
+  $('setup').classList.remove('hide');$('main').classList.add('hide');
+  const w=localStorage.getItem(wkey());
+  if(w){$('wif').value=w;setWallet(w,false);}
+}
+$('netM').onclick=()=>setNet(false);$('netT').onclick=()=>setNet(true);
+$('load').onclick=()=>{const w=$('wif').value.trim();if(w)setWallet(w,true);};
+$('newW').onclick=()=>{const w=btc.WIF(net()).encode(secp.utils.randomPrivateKey());$('wif').value=w;$('newInfo').innerHTML='সেভ হয়েছে — এই ঠিকানায় BTC পাঠান।';setWallet(w,true);};
+
+renderList();
+if(localStorage.getItem('recv'))watch();
+setNet(false);
+</script>
+</body>
+  </html>
