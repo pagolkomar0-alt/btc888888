@@ -1,0 +1,91 @@
+import { chromium } from 'playwright';
+import 'dotenv/config';
+
+export const state={running:false,log:[],last:{},config:{
+  btcAddress:process.env.BTC_ADDRESS||'',fpEmail:process.env.FAUCETPAY_EMAIL||'',
+  fpKey:process.env.FAUCETPAY_API_KEY||'',capKey:process.env.CAPTCHA_KEY||'',
+  headless:process.env.HEADLESS==='1',minSweep:+(process.env.MIN_SWEEP||30000),fee:+(process.env.SWEEP_FEE||500)}};
+
+const ADAPTERS=[
+ {id:'bitcoinker',url:'https://bitcoinker.com',mins:5,field:'input[name="address"]',kind:'recaptcha'},
+ {id:'wave',url:'https://faucet-wave.online/bitcoin-faucet/',mins:10,field:'input[name="address"]',kind:'recaptcha'},
+ {id:'coinspaid',url:'https://coinspaid.top/',mins:15,field:'input[name="address"]',kind:'hcaptcha'},
+ {id:'revadoo',url:'https://btc.revadoo.com/',mins:1440,field:'input[name="address"]',kind:'recaptcha'}
+];
+
+const log=(m,k='info')=>{state.log.unshift({t:Date.now(),m,k});state.log=state.log.slice(0,200);console.log(m);};
+
+async function token(page,kind,key){
+  const site=await page.evaluate(()=>{
+    const e=document.querySelector('[data-sitekey]');if(e)return e.dataset.sitekey;
+    for(const f of document.querySelectorAll('iframe')){const m=(f.src||'').match(/[?&](k|sitekey)=([\w-]{20,})/);if(m)return m[2];}
+    return null;});
+  if(!site)throw new Error('sitekey নেই');
+  const b=new URLSearchParams({key,method:kind==='hcaptcha'?'hcaptcha':'userrecaptcha',sitekey:site,pageurl:page.url(),json:'1'});
+  const c=await(await fetch('https://2captcha.com/in.php',{method:'POST',body:b})).json();
+  if(c.status!==1)throw new Error(c.request);
+  for(let i=0;i<40;i++){
+    await new Promise(r=>setTimeout(r,5000));
+    const r=await(await fetch(`https://2captcha.com/res.php?key=${key}&action=get&id=${c.request}&json=1`)).json();
+    if(r.status===1)return r.request;
+    if(r.request!=='CAPCHA_NOT_READY')throw new Error(r.request);
+  }
+  throw new Error('timeout');
+}
+
+async function claim(page,a,cfg){
+  log('খোলা: '+a.id);
+  await page.goto(a.url,{waitUntil:'domcontentloaded',timeout:45000});
+  if(cfg.fpEmail)await page.fill(a.field,cfg.fpEmail).catch(()=>{});
+  await page.waitForTimeout(1500);
+  if(cfg.capKey){
+    const t=await token(page,a.kind,cfg.capKey);
+    await page.evaluate(([t])=>{
+      for(const n of['g-recaptcha-response','h-captcha-response']){const el=document.querySelector('textarea[name="'+n+'"],#'+n);if(el){el.value=t;el.dispatchEvent(new Event('input',{bubbles:true}));}}
+      const h=document.querySelector('[data-callback]');if(h&&window[h.dataset.callback])window[h.dataset.callback](t);
+    },[t]);
+    log('ক্যাপচা সলভ','ok');
+  }else{log('ম্যানুয়াল ক্যাপচা — ৯০s','warn');await page.waitForTimeout(90000);}
+  await page.click('button[type="submit"]',{timeout:15000}).catch(e=>log('submit: '+e.message,'err'));
+  await page.waitForTimeout(8000);
+  log('ক্লেইম ডান: '+a.id,'ok');
+}
+
+async function fp(p,o){
+  const r=await fetch('https://faucetpay.io/api/v1/'+p,{method:'POST',body:new URLSearchParams(o)});
+  return r.json();
+}
+
+async function sweep(cfg){
+  if(!cfg.fpKey||!cfg.btcAddress)return;
+  try{
+    const b=await fp('balance',{api_key:cfg.fpKey,currency:'BTC'});
+    const bal=+(b.balance||0);
+    if(bal>=cfg.minSweep){
+      const amt=Math.floor(bal-cfg.fee);
+      const r=await fp('send',{api_key:cfg.fpKey,to:cfg.btcAddress,amount:String(amt),currency:'BTC'});
+      log(r.status===200?`উইথড্র ✓ ${amt} sat`:'উইথড্র ব্যর্থ: '+(r.message||'?'),r.status===200?'ok':'err');
+    }
+  }catch(e){log('ব্যালেন্স: '+e.message,'err');}
+}
+
+let timer;
+export const stop=()=>{state.running=false;clearTimeout(timer);};
+
+export function start(){
+  if(state.running)return;state.running=true;
+  (async()=>{
+    const cfg=state.config;
+    const br=await chromium.launch({headless:cfg.headless,args:['--no-sandbox']});
+    const page=await(await br.newContext({locale:'en-US'})).newPage();
+    log('লুপ শুরু');
+    while(state.running){
+      const now=Date.now();
+      const due=ADAPTERS.find(a=>now-(state.last[a.id]||0)>=a.mins*60000);
+      if(due){state.last[due.id]=now;try{await claim(page,due,cfg);}catch(e){log(due.id+': '+e.message,'err');}}
+      else await new Promise(r=>timer=setTimeout(r,30000));
+      await sweep(cfg);
+    }
+    await br.close();log('বন্ধ');
+  })();
+}
